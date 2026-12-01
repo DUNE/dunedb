@@ -307,25 +307,49 @@ class ComponentUUID extends TextFieldComponent {
               $.ajax({
                 contentType: 'application/json',
                 method: 'GET',
-                url: `/json/actions/${'APAFrameFinalQAChecks'}/list?uuid=${value}`,
+                url: `/json/actions/${'APAFrameIntakeSurveys'}/list?uuid=${value}`,
                 dataType: 'json',
-                success: function (actionIDsList) {
-                  if (actionIDsList.length > 0) {
+                success: function (action1IDsList) {
+                  if (action1IDsList.length > 0) {
                     $.ajax({
                       contentType: 'application/json',
                       method: 'GET',
-                      url: `/json/action/${actionIDsList[0]}`,
+                      url: `/json/action/${action1IDsList[0]}`,
                       dataType: 'json',
-                      success: function (action) {
-                        if (action.data.actionComplete) {
-                          info_target.text(`\xa0 ${component.data.componentName} - ready for use`);
+                      success: function (action1) {
+                        if (action1.data.actionComplete) {
+                          $.ajax({
+                            contentType: 'application/json',
+                            method: 'GET',
+                            url: `/json/actions/${'APAFrameInstallationSurveys'}/list?uuid=${value}`,
+                            dataType: 'json',
+                            success: function (action2IDsList) {
+                              if (action2IDsList.length > 0) {
+                                $.ajax({
+                                  contentType: 'application/json',
+                                  method: 'GET',
+                                  url: `/json/action/${action2IDsList[0]}`,
+                                  dataType: 'json',
+                                  success: function (action2) {
+                                    if (action2.data.actionComplete) {
+                                      info_target.text(`\xa0 ${component.data.componentName} - ready for use`);
+                                    } else {
+                                      info_target.text(`\xa0 ${component.data.componentName} - 'Installation Surveys' action is not complete!`);
+                                    }
+                                  },
+                                }).fail();
+                              } else {
+                                info_target.text(`\xa0 ${component.data.componentName} - 'Installation Surveys' action has not been performed!`);
+                              }
+                            },
+                          }).fail();
                         } else {
-                          info_target.text(`\xa0 ${component.data.componentName} - 'Final QA Checks' action is not complete!`);
+                          info_target.text(`\xa0 ${component.data.componentName} - 'Intake Surveys' action is not complete!`);
                         }
                       },
                     }).fail();
                   } else {
-                    info_target.text(`\xa0 ${component.data.componentName} - 'Final QA Checks' action has not been performed!`);
+                    info_target.text(`\xa0 ${component.data.componentName} - 'Intake Surveys' action has not been performed!`);
                   }
                 },
               }).fail();
