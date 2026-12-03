@@ -8,14 +8,27 @@ const Forms = require('./Forms');
 const permissions = require('./permissions');
 const utils = require('./utils');
 
-// Declare a list of the available 'shipment transport' related action type forms
-const transport_typeFormIDs = ['AssembledAPAShipmentSignoffTransport', 'CEAdapterBoardShipmentTransport'];
+// Declare a dictionary of the possible dispositions in a 'Grounding Mesh Panel QA Inspection' action
+// NOTE: this dictionary must match the same-named one found in '/static/formio/ComponentUUID.js'
+var groundingMeshPanelDispositions = {
+  conformant: 'Conformant',
+  useAsIs: 'Use as-is',
+  rework: 'Rework',
+  repairAtFactory: 'Repair at Factory',
+  reject: 'Reject',
+}
 
-// Declare a list of the available 'reception' related action type forms
+// Declare lists of the 'shipment transport' and 'shipment reception' action type forms
+const transport_typeFormIDs = ['AssembledAPAShipmentSignoffTransport', 'CEAdapterBoardShipmentTransport'];
 const reception_typeFormIDs = ['APAFrameShipmentReception', 'AssembledAPAShipmentReception', 'CEAdapterBoardShipmentReception', 'DWAComponentShipmentReception', 'GeometryBoardShipmentReception', 'GroundingMeshPanelShipmentReception', 'InstallationHardwareShipmentReception', 'MultiTypePopulatedBoardShipmentReception'];
 
-// Declare a list of the available 'geometry board installation' and 'grounding mesh panel installation' action type forms
+// Declare lists of the 'geometry board installation' and 'any component installation' action type forms
+const boardInstallation_typeFormIDs = ['XLayerBoardInstallation', 'VLayerBoardInstallation', 'ULayerBoardInstallation', 'GLayerBoardInstallation'];
 const installation_typeFormIDs = ['XLayerBoardInstallation', 'VLayerBoardInstallation', 'ULayerBoardInstallation', 'GLayerBoardInstallation', 'FramePrepGroundingMeshPanelInstallation'];
+
+// Declare lists of the 'winding' and 'soldering' action type forms
+const winding_typeFormIDs = ['XLayerWinding', 'VLayerWinding', 'ULayerWinding', 'GLayerWinding'];
+const soldering_typeFormIDs = ['XLayerSoldering', 'VLayerSoldering', 'ULayerSoldering', 'GLayerSoldering'];
 
 
 /// Save a new or edited action record
@@ -42,37 +55,179 @@ async function save(input, req) {
   if (!typeForm) throw new Error(`Actions:save() - the specified 'input.typeFormId' (${input.typeFormId}) does not match a known action type form!`);
   if (typeForm.tags.includes('Trash')) throw new Error(`Actions:save() - the specified action type form (${input.typeFormId}) is currently trashed, and cannot be used!`);
 
-  // Some action types - typically the highest level QA signoffs - should only be submittable by top-level personnel (i.e. the APA Factory Leads or equivalent)
-  // When submitting such actions, make sure that a) the required signoff has actually been entered, and b) the submitter is the same person as the person signing off
-  // This is intended to prevent users from completing these actions on behalf of someone else, i.e. putting someone else's name in for the signoff and then submitting it themselves
-  // Note that this check only applies if the action is being submitted as 'complete' ... if not, it should still be editable by any user with the appropriate permissions
-  if (input.typeFormId === 'FramePrepGroundingMeshPanelInstallation') {
-    if ((input.data.actionComplete) && (req.user.displayName !== (Object.assign({}, utils.dictionary_dBandFramePrep_current, utils.dictionary_dBandFramePrep_former))[input.data.meshPanelQCBy])) {
-      throw new Error(`Actions:save() - the current user (${req.user.displayName}) is attempting to sign off and complete this action on behalf of someone else (${(Object.assign({}, utils.dictionary_dBandFramePrep_current, utils.dictionary_dBandFramePrep_former))[input.data.meshPanelQCBy]}) - this is not permitted!`);
-    }
-  }
+  // If the action is being 'completed', perform various type-dependent sanity and/or integrity checks 
+  if (input.data.actionComplete) {
+    if (input.typeFormId === 'FramePrepGroundingMeshPanelInstallation') {
+      // Check that all referenced grounding mesh panels have had a 'QA Inspection' action performed on them, and that all such actions have a disposition of either 'Use as Is' or 'Conformant'
+      for (let s of ['A', 'B']) {
+        for (let i = 1; i < 11; i++) {
+          if (input.data[`side${s}MeshPanel${i}Uuid`] !== '') {
+            let match_condition = {
+              typeFormId: 'GroundingMeshPanelQAInspection',
+              componentUuid: input.data[`side${s}MeshPanel${i}Uuid`]
+            }
 
-  if (input.typeFormId === 'SingleLayerQAChecks') {
-    if ((input.data.actionComplete) && (req.user.displayName !== (Object.assign({}, utils.dictionary_apaFactoryLeads_current, utils.dictionary_apaFactoryLeads_former))[input.data.personSigningOff])) {
-      throw new Error(`Actions:save() - the current user (${req.user.displayName}) is attempting to sign off and complete this action on behalf of someone else (${(Object.assign({}, utils.dictionary_apaFactoryLeads_current, utils.dictionary_apaFactoryLeads_former))[input.data.personSigningOff]}) - this is not permitted!`);
-    }
-  }
+            const actions = await list(match_condition);
 
-  if (input.typeFormId === 'CompletedAPAQAChecklist') {
-    if (input.data.actionComplete) {
+            if (actions.length > 0) {
+              const action = await retrieve(actions[0].actionId);
+
+              if ((action.data.disposition !== 'useAsIs') && (action.data.disposition !== 'conformant')) {
+                throw new Error(`Actions:save() - Side ${s} Panel ${i}: the 'QA Inspection' action's disposition is '${groundingMeshPanelDispositions[action.data.disposition]}'!`);
+              }
+            } else {
+              throw new Error(`Actions:save() - Side ${s} Panel ${i}: a 'QA Inspection' action has not been performed!`);
+            }
+          } else {
+            throw new Error(`Actions:save() - Side ${s} Panel ${i}: a component UUID has not been entered!`);
+          }
+        }
+      }
+
+      // Check that the person submitting the action as completed is the same as the person who performed the QA signoff
+      if (req.user.displayName !== (Object.assign({}, utils.dictionary_dBandFramePrep_current, utils.dictionary_dBandFramePrep_former))[input.data.meshPanelQCBy]) {
+        throw new Error(`Actions:save() - the current user (${req.user.displayName}) is attempting to sign off and complete this action on behalf of someone else (${(Object.assign({}, utils.dictionary_dBandFramePrep_current, utils.dictionary_dBandFramePrep_former))[input.data.meshPanelQCBy]}) - this is not permitted!`);
+      }
+    } else if (boardInstallation_typeFormIDs.includes(input.typeFormId)) {
+      // Check that all referenced geometry boards are currently available for use (either having never been rejected, or having been rejected but then remediated)
+      for (let [i, board] of input.data.headBoardsA.entries()) {
+        if (board.boardUuid !== '') {
+          let match_condition = {
+            typeFormId: 'GeometryBoardRejection',
+            componentUuid: board.boardUuid
+          }
+
+          const actions = await list(match_condition);
+
+          if (actions.length > 0) {
+            const action = await retrieve(actions[0].actionId);
+
+            if ((action.data.disposition !== 'useAsIs') && (action.data.disposition !== 'remediated')) {
+              throw new Error(`Actions:save() - Head Board on Side A at Position ${i + 1}: currently indicated as 'rejected'!`);
+            }
+          }
+        } else {
+          throw new Error(`Actions:save() - Head Board on Side A at Position ${i + 1}: a component UUID has not been entered!`);
+        }
+      }
+
+      for (let [i, board] of input.data.headBoardsB.entries()) {
+        if (board.boardUuid !== '') {
+          let match_condition = {
+            typeFormId: 'GeometryBoardRejection',
+            componentUuid: board.boardUuid
+          }
+
+          const actions = await list(match_condition);
+
+          if (actions.length > 0) {
+            const action = await retrieve(actions[0].actionId);
+
+            if ((action.data.disposition !== 'useAsIs') && (action.data.disposition !== 'remediated')) {
+              throw new Error(`Actions:save() - Head Board on Side B at Position ${i + 1}: currently indicated as 'rejected'!`);
+            }
+          }
+        } else {
+          throw new Error(`Actions:save() - Head Board on Side B at Position ${i + 1}: a component UUID has not been entered!`);
+        }
+      }
+
+      for (let [i, board] of input.data.footBoards.entries()) {
+        if (board.boardUuid !== '') {
+          let match_condition = {
+            typeFormId: 'GeometryBoardRejection',
+            componentUuid: board.boardUuid
+          }
+
+          const actions = await list(match_condition);
+
+          if (actions.length > 0) {
+            const action = await retrieve(actions[0].actionId);
+
+            if ((action.data.disposition !== 'useAsIs') && (action.data.disposition !== 'remediated')) {
+              throw new Error(`Actions:save() - Foot Board at Position ${i + 1}: currently indicated as 'rejected'!`);
+            }
+          }
+        } else {
+          throw new Error(`Actions:save() - Foot Board at Position ${i + 1}: a component UUID has not been entered!`);
+        }
+      }
+
+      if (input.data.sideBoardsHSB) {
+        for (let [i, board] of input.data.sideBoardsHSB.entries()) {
+          if (board.boardUuid !== '') {
+            let match_condition = {
+              typeFormId: 'GeometryBoardRejection',
+              componentUuid: board.boardUuid
+            }
+
+            const actions = await list(match_condition);
+
+            if (actions.length > 0) {
+              const action = await retrieve(actions[0].actionId);
+
+              if ((action.data.disposition !== 'useAsIs') && (action.data.disposition !== 'remediated')) {
+                throw new Error(`Actions:save() - Side Board on HSB at Position ${i + 1}: currently indicated as 'rejected'!`);
+              }
+            }
+          } else {
+            throw new Error(`Actions:save() - Side Board on HSB at Position ${i + 1}: a component UUID has not been entered!`);
+          }
+        }
+      }
+
+      if (input.data.sideBoardsLSB) {
+        for (let [i, board] of input.data.sideBoardsLSB.entries()) {
+          if (board.boardUuid !== '') {
+            let match_condition = {
+              typeFormId: 'GeometryBoardRejection',
+              componentUuid: board.boardUuid
+            }
+
+            const actions = await list(match_condition);
+
+            if (actions.length > 0) {
+              const action = await retrieve(actions[0].actionId);
+
+              if ((action.data.disposition !== 'useAsIs') && (action.data.disposition !== 'remediated')) {
+                throw new Error(`Actions:save() - Side Board on LSB at Position ${i + 1}: currently indicated as 'rejected'!`);
+              }
+            }
+          } else {
+            throw new Error(`Actions:save() - Side Board on LSB at Position ${i + 1}: a component UUID has not been entered!`);
+          }
+        }
+      }
+    } else if (winding_typeFormIDs.includes(input.typeFormId)) {
+      // Check that all referenced wire bobbins have a mean break strength >= 24.0 N
+      for (let bobbin of input.data.bobbinGrid) {
+        const component = await Components.retrieve(bobbin.bobbinUuid);
+
+        if (component.data.meanBreakStrength < 24.0) {
+          throw new Error(`Actions:save() - Wire Bobbin with UUID = ${bobbin.bobbinUuid}: the mean break strength is ${component.data.meanBreakStrength} N (< 24.0)!`);
+        }
+      }
+    } else if (input.typeFormId === 'SingleLayerTensionMeasurements') {
+      // Check that there are actually some tension measurement data in the action submission
+      // This is to stop users from performing and 'completing' a blank action in order to skip ahead in workflows (without needing to have 'required' fields in the type form)
+      if ((input.data.measuredTensions_sideA.length === 0) && (input.data.measuredTensions_sideB.length === 0)) {
+        throw new Error(`Actions:save() - you are attempting to complete this action, but it does not contain any tension measurements ... please uncheck the 'Action Complete' box to submit!`);
+      }
+    } else if (input.typeFormId === 'SingleLayerQAChecks') {
+      // Check that the person submitting the action as completed is the same as the person who performed the QA signoff
+      if ((req.user.displayName !== (Object.assign({}, utils.dictionary_apaFactoryLeads_current, utils.dictionary_apaFactoryLeads_former))[input.data.personSigningOff])) {
+        throw new Error(`Actions:save() - the current user (${req.user.displayName}) is attempting to sign off and complete this action on behalf of someone else (${(Object.assign({}, utils.dictionary_apaFactoryLeads_current, utils.dictionary_apaFactoryLeads_former))[input.data.personSigningOff]}) - this is not permitted!`);
+      }
+    } else if (input.typeFormId === 'CompletedAPAQAChecklist') {
+      // Check that an FDHD Technical Coordinator has actually signed off on the action ...
+      // ... and also that the FDHD Technical Coordinator is the person who is actually submitting it as completed
       if (input.data.fdhdTechCoordSigningOff === '') {
         throw new Error(`Actions:save() - the current user (${req.user.displayName}) is attempting to complete this action without a signoff from the FDHD Technical Coordinator - this is not permitted!`);
-      } else if (req.user.displayName !== (Object.assign({}, utils.dictionary_fdhdTechCoordSignoff_current, utils.dictionary_fdhdTechCoordSignoff_former))[input.data.fdhdTechCoordSigningOff]) {
-        throw new Error(`Actions:save() - the current user (${req.user.displayName}) is attempting to sign off and complete this action on behalf of someone else (${(Object.assign({}, utils.dictionary_fdhdTechCoordSignoff_current, utils.dictionary_fdhdTechCoordSignoff_former))[input.data.fdhdTechCoordSigningOff]}) - this is not permitted!`);
+      } else {
+        if (req.user.displayName !== (Object.assign({}, utils.dictionary_fdhdTechCoordSignoff_current, utils.dictionary_fdhdTechCoordSignoff_former))[input.data.fdhdTechCoordSigningOff]) {
+          throw new Error(`Actions:save() - the current user (${req.user.displayName}) is attempting to sign off and complete this action on behalf of someone else (${(Object.assign({}, utils.dictionary_fdhdTechCoordSignoff_current, utils.dictionary_fdhdTechCoordSignoff_former))[input.data.fdhdTechCoordSigningOff]}) - this is not permitted!`);
+        }
       }
-    }
-  }
-
-  // Check that certain relevant fields do actually have some user-defined data in them if the action is being 'completed' (specific to the particular action type form)
-  // This is designed to stop users from performing and 'completing' blank actions in order to skip ahead in workflows, but this way it does not require any fields to be 'required' in the type form
-  if (input.data.actionComplete) {
-    if ((input.typeFormId === 'SingleLayerTensionMeasurements') && (input.data.measuredTensions_sideA.length === 0) && (input.data.measuredTensions_sideB.length === 0)) {
-      throw new Error(`Actions:save() - you are attempting to complete this action,  but it does not yet contain any tension measurements ... please uncheck the 'Action Complete' box to submit!`);
     }
   }
 
@@ -118,7 +273,7 @@ async function save(input, req) {
   // However, Formio does not allow an empty array - instead, it creates an array with one entry, which is itself full of empty strings
   // This is incorrect but unavoidable behaviour, since if there are no replaced wires or bad solders, the array should indeed be empty ...
   // ... so for these types of action, if the array contains a single entry of empty strings, reset the array to be empty (NOT NULL!) 
-  if ((newRecord.typeFormId === 'XLayerWinding') || (newRecord.typeFormId === 'VLayerWinding') || (newRecord.typeFormId === 'ULayerWinding') || (newRecord.typeFormId === 'GLayerWinding')) {
+  if (winding_typeFormIDs.includes(newRecord.typeFormId)) {
     if (newRecord.data.replacedWires.length === 1) {
       if ((newRecord.data.replacedWires[0].side === '') && (newRecord.data.replacedWires[0].boardLocation === '')) {
         newRecord.data.replacedWires = [];
@@ -126,7 +281,7 @@ async function save(input, req) {
     }
   }
 
-  if ((newRecord.typeFormId === 'XLayerSoldering') || (newRecord.typeFormId === 'VLayerSoldering') || (newRecord.typeFormId === 'ULayerSoldering') || (newRecord.typeFormId === 'GLayerSoldering')) {
+  if (soldering_typeFormIDs.includes(newRecord.typeFormId)) {
     if (newRecord.data.badSolderJoints.length === 1) {
       if ((newRecord.data.badSolderJoints[0].side === '') && (newRecord.data.badSolderJoints[0].boardLocation === '')) {
         newRecord.data.badSolderJoints = [];

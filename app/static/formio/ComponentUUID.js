@@ -334,22 +334,22 @@ class ComponentUUID extends TextFieldComponent {
                                     if (action2.data.actionComplete) {
                                       info_target.text(`\xa0 ${component.data.componentName} - ready for use`);
                                     } else {
-                                      info_target.text(`\xa0 ${component.data.componentName} - 'Installation Surveys' action is not complete!`);
+                                      info_target.text(`\xa0 ${component.data.componentName} - the 'Installation Surveys' action is not complete!`);
                                     }
                                   },
                                 }).fail();
                               } else {
-                                info_target.text(`\xa0 ${component.data.componentName} - 'Installation Surveys' action has not been performed!`);
+                                info_target.text(`\xa0 ${component.data.componentName} - an 'Installation Surveys' action has not been performed!`);
                               }
                             },
                           }).fail();
                         } else {
-                          info_target.text(`\xa0 ${component.data.componentName} - 'Intake Surveys' action is not complete!`);
+                          info_target.text(`\xa0 ${component.data.componentName} - the 'Intake Surveys' action is not complete!`);
                         }
                       },
                     }).fail();
                   } else {
-                    info_target.text(`\xa0 ${component.data.componentName} - 'Intake Surveys' action has not been performed!`);
+                    info_target.text(`\xa0 ${component.data.componentName} - an 'Intake Surveys' action has not been performed!`);
                   }
                 },
               }).fail();
@@ -370,12 +370,12 @@ class ComponentUUID extends TextFieldComponent {
                         if ((action.data.disposition === 'useAsIs') || (action.data.disposition === 'conformant')) {
                           info_target.text(`\xa0 ${component.data.componentName} - ready for use`);
                         } else {
-                          info_target.text(`\xa0 ${component.data.componentName} - 'QA Inspection' action disposition is '${groundingMeshPanelDispositions[action.data.disposition]}'!`);
+                          info_target.text(`\xa0 ${component.data.componentName} - the 'QA Inspection' action's disposition is '${groundingMeshPanelDispositions[action.data.disposition]}'!`);
                         }
                       },
                     }).fail();
                   } else {
-                    info_target.text(`\xa0 ${component.data.componentName} - 'QA Inspection' action has not been performed!`);
+                    info_target.text(`\xa0 ${component.data.componentName} - a 'QA Inspection' action has not been performed!`);
                   }
                 },
               }).fail();
@@ -383,7 +383,7 @@ class ComponentUUID extends TextFieldComponent {
               if (component.data.meanBreakStrength >= 24.0) {
                 info_target.text(`\xa0 ${component.data.componentName} - ready for use`);
               } else {
-                info_target.text(`\xa0 ${component.data.componentName} - mean break strength is ${component.data.meanBreakStrength} N (< 24.0)!`);
+                info_target.text(`\xa0 ${component.data.componentName} - the mean break strength is ${component.data.meanBreakStrength} N (< 24.0)!`);
               }
             } else if (component.typeFormId === 'GeometryBoard') {
               $.ajax({
@@ -404,7 +404,7 @@ class ComponentUUID extends TextFieldComponent {
                         if ((action.data.disposition === 'useAsIs') || (action.data.disposition === 'remediated')) {
                           info_target.text(`\xa0 ${component.data.componentName} - ready for use`);
                         } else {
-                          info_target.text(`\xa0 ${component.data.componentName} - rejected via 'Rejection' action!`);
+                          info_target.text(`\xa0 ${component.data.componentName} - currently indicated as 'rejected'!`);
                         }
                       },
                     }).fail();
@@ -428,12 +428,12 @@ class ComponentUUID extends TextFieldComponent {
                         if (action.data.actionComplete) {
                           info_target.text(`\xa0 ${component.data.componentName} - ready for shipping`);
                         } else {
-                          info_target.text(`\xa0 ${component.data.componentName} - 'QA Checklist' action is not complete!`);
+                          info_target.text(`\xa0 ${component.data.componentName} - the 'QA Checklist' action is not complete!`);
                         }
                       },
                     }).fail();
                   } else {
-                    info_target.text(`\xa0 ${component.data.componentName} - 'QA Checklist' action has not been performed!`);
+                    info_target.text(`\xa0 ${component.data.componentName} - a 'QA Checklist' action has not been performed!`);
                   }
                 },
               }).fail();
