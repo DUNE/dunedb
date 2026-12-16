@@ -58,12 +58,12 @@ async function save(input, req) {
   // If the action is being 'completed', perform various type-dependent sanity and/or integrity checks 
   if (input.data.actionComplete) {
     if (input.typeFormId === 'FramePrepGroundingMeshPanelInstallation') {
-      // Check that all referenced grounding mesh panels have had a 'QA Inspection' action performed on them, and that all such actions have a disposition of either 'Use as Is' or 'Conformant'
+      // Check that all referenced grounding mesh panels have had a 'Final Inspection' action performed on them, and that all such actions have the minimum required information entered
       for (let s of ['A', 'B']) {
         for (let i = 1; i < 11; i++) {
           if (input.data[`side${s}MeshPanel${i}Uuid`] !== '') {
             let match_condition = {
-              typeFormId: 'GroundingMeshPanelQAInspection',
+              typeFormId: 'GroundingMeshPanelFinalInspection',
               componentUuid: input.data[`side${s}MeshPanel${i}Uuid`]
             }
 
@@ -72,11 +72,11 @@ async function save(input, req) {
             if (actions.length > 0) {
               const action = await retrieve(actions[0].actionId);
 
-              if ((action.data.disposition !== 'useAsIs') && (action.data.disposition !== 'conformant')) {
-                throw new Error(`Actions:save() - Side ${s} Panel ${i}: the 'QA Inspection' action's disposition is '${groundingMeshPanelDispositions[action.data.disposition]}'!`);
+              if ((action.data.date === '') || (action.data.location === '') || (action.data.personnel === '')) {
+                throw new Error(`Actions:save() - Side ${s} Panel ${i}: the 'Final Inspection' action is not complete!`);
               }
             } else {
-              throw new Error(`Actions:save() - Side ${s} Panel ${i}: a 'QA Inspection' action has not been performed!`);
+              throw new Error(`Actions:save() - Side ${s} Panel ${i}: a 'Final Inspection' action has not been performed!`);
             }
           } else {
             throw new Error(`Actions:save() - Side ${s} Panel ${i}: a component UUID has not been entered!`);

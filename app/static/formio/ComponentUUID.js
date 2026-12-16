@@ -1,6 +1,7 @@
 var TextFieldComponent = Formio.Components.components.textfield;
 var gComponentUUIDComponent = null;
 
+// NOTE: this dictionary must match the same-named one found in '/lib/Actions.js'
 var groundingMeshPanelDispositions = {
   conformant: 'Conformant',
   useAsIs: 'Use as-is',
@@ -357,7 +358,7 @@ class ComponentUUID extends TextFieldComponent {
               $.ajax({
                 contentType: 'application/json',
                 method: 'GET',
-                url: `/json/actions/${'GroundingMeshPanelQAInspection'}/list?uuid=${value}`,
+                url: `/json/actions/${'GroundingMeshPanelFinalInspection'}/list?uuid=${value}`,
                 dataType: 'json',
                 success: function (actionIDsList) {
                   if (actionIDsList.length > 0) {
@@ -367,15 +368,15 @@ class ComponentUUID extends TextFieldComponent {
                       url: `/json/action/${actionIDsList[0]}`,
                       dataType: 'json',
                       success: function (action) {
-                        if ((action.data.disposition === 'useAsIs') || (action.data.disposition === 'conformant')) {
+                        if ((action.data.date !== '') && (action.data.location !== '') && (action.data.personnel !== '')) {
                           info_target.text(`\xa0 ${component.data.componentName} - ready for use`);
                         } else {
-                          info_target.text(`\xa0 ${component.data.componentName} - the 'QA Inspection' action's disposition is '${groundingMeshPanelDispositions[action.data.disposition]}'!`);
+                          info_target.text(`\xa0 ${component.data.componentName} - the 'Final Inspection' action is not complete'!`);
                         }
                       },
                     }).fail();
                   } else {
-                    info_target.text(`\xa0 ${component.data.componentName} - a 'QA Inspection' action has not been performed!`);
+                    info_target.text(`\xa0 ${component.data.componentName} - a 'Final Inspection' action has not been performed!`);
                   }
                 },
               }).fail();
