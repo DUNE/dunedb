@@ -1,15 +1,6 @@
 var TextFieldComponent = Formio.Components.components.textfield;
 var gComponentUUIDComponent = null;
 
-// NOTE: this dictionary must match the same-named one found in '/lib/Actions.js'
-var groundingMeshPanelDispositions = {
-  conformant: 'Conformant',
-  useAsIs: 'Use as-is',
-  rework: 'Rework',
-  repairAtFactory: 'Repair at Factory',
-  reject: 'Reject',
-}
-
 
 /// Define the modal that is displayed when the camera button is pressed
 $(function () {

@@ -8,16 +8,6 @@ const Forms = require('./Forms');
 const permissions = require('./permissions');
 const utils = require('./utils');
 
-// Declare a dictionary of the possible dispositions in a 'Grounding Mesh Panel QA Inspection' action
-// NOTE: this dictionary must match the same-named one found in '/static/formio/ComponentUUID.js'
-var groundingMeshPanelDispositions = {
-  conformant: 'Conformant',
-  useAsIs: 'Use as-is',
-  rework: 'Rework',
-  repairAtFactory: 'Repair at Factory',
-  reject: 'Reject',
-}
-
 // Declare lists of the 'shipment transport' and 'shipment reception' action type forms
 const transport_typeFormIDs = ['AssembledAPAShipmentSignoffTransport', 'CEAdapterBoardShipmentTransport'];
 const reception_typeFormIDs = ['APAFrameShipmentReception', 'AssembledAPAShipmentReception', 'CEAdapterBoardShipmentReception', 'DWAComponentShipmentReception', 'GeometryBoardShipmentReception', 'GroundingMeshPanelShipmentReception', 'InstallationHardwareShipmentReception', 'MultiTypePopulatedBoardShipmentReception'];
