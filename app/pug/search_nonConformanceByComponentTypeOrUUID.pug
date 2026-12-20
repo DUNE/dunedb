@@ -24,7 +24,7 @@ block content
           li <b>either</b> all non-conformance actions performed on a specified <u>component type</u>
           li <b>or</b> all non-conformance actions performed on a <u>single component</u>, specified by its UUID
 
-        p If searching by component type, the only required search parameter is the 'component type' - selectable from the dropdown menu.  The search may be optionally filtered by selecting a particular non-conformance disposition and/or status from their respective dropdown menus.
+        p If searching by component type, the only required search parameter is the 'component type' - selectable from the dropdown menu.  The search may be optionally filtered by selecting a particular non-conformance disposition, status and/or type from their respective dropdown menus.
 
         p If searching by component UUID, the UUID input box uses auto-complete - users may begin manually entering a UUID, and up to 10 matching entries currently in the database will be displayed.  The auto-complete system is responsive - meaning that the list of displayed matches will be dynamically updated as more of the UUID is entered.
           br
@@ -57,11 +57,11 @@ block content
             button.btn-primary.btn-lg#confirmButton_type Search by Component Type
 
         .col-md-4 
-          h4 Filter by Disposition or Status
+          h4 Filter by Disposition, Status and/or Type
 
           .vert-space-x1 
             p 
-            | These are both optional parameters.<br>
+            | These are all optional parameters.<br>
             | They only apply when searching by <b>component type</b>.
 
           .vert-space-x1 
@@ -79,6 +79,25 @@ block content
               option(value = 'any') (any status)
               option(value = 'open') Open 
               option(value = 'closed') Closed 
+
+          .vert-space-x1 
+            select.form-control#typeSelection
+              option(value = 'any') (any type)
+              option(value = 'damagedWireSegment') Damaged Wire Segment
+              option(value = 'missingWireSegment') Missing Wire Segment
+              option(value = 'misplacedWireSegment') Misplaced Wire Segment
+              option(value = 'shortedWireSegment') Shorted Wire Segment
+              option(value = 'combIssue') Comb Issue
+              option(value = 'conduitIssue') Conduit Issue
+              option(value = 'geometryBoardIssue') Geometry Board Issue
+              option(value = 'incorrectFasteners') Fastener Issue
+              option(value = 'frameIssue') Issue with the Frame
+              option(value = 'meshIssue') Issue with the Mesh Panel
+              option(value = 'machiningIssue') Machining Issue
+              option(value = 'protectionKit') Protection Kit
+              option(value = 'pdCables') PD Cables
+              option(value = 'temperatureCables') Temperature Cables
+              option(value = 'other') Other
 
         .col-md-4
           h4 Search by Component UUID

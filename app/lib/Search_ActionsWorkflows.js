@@ -5,7 +5,27 @@ const Components = require('./Components');
 const { db } = require('./db');
 const Workflows = require('./Workflows');
 
-const dictionary_apaNCRs_types = {
+const dictionary_ncComponentTypes = {
+  assembledApa: 'Assembled APA',
+  apaFrame: 'APA Frame',
+  groundingMeshPanel: 'Grounding Mesh Panel',
+};
+
+const dictionary_ncDispositions = {
+  useAsIs: 'Use As Is',
+  repair: 'Repair',
+  rework: 'Rework',
+  returnToSupplier: 'Return to Supplier',
+  rejectRePurpose: 'Reject/Re-purpose',
+  scrap: 'Scrap',
+};
+
+const dictionary_ncStatuses = {
+  open: 'Open',
+  closed: 'Closed',
+};
+
+const dictionary_ncTypes_APAs = {
   damagedWireSegment: 'Damaged Wire Segment',
   missingWireSegment: 'Missing Wire Segment',
   misplacedWireSegment: 'Misplaced Wire Segment',
@@ -23,10 +43,10 @@ const dictionary_apaNCRs_types = {
   other: 'Other',
 };
 
-const dictionary_meshPanelNCRs_types = {
-  holesInMesh: 'Holes in mesh',
-  frameIssue: 'Frame issue',
-  meshNotTight: 'Mesh not tight',
+const dictionary_ncTypes_MeshPanels = {
+  holesInMesh: 'Holes in Mesh',
+  frameIssue: 'Frame Issue',
+  meshNotTight: 'Mesh Not Tight',
 };
 
 
@@ -61,7 +81,7 @@ async function workflowsByUUID(componentUUID) {
 
 
 /// Retrieve a list of non-conformance actions that have been performed on a specified component type
-async function nonConformanceByComponentType(componentType, disposition, status) {
+async function nonConformanceByComponentType(componentType, disposition, status, type) {
   let aggregation_stages = [];
 
   // Match against the type form ID to get records of all NCRs applying to all types of components
@@ -82,8 +102,8 @@ async function nonConformanceByComponentType(componentType, disposition, status)
       componentName: { '$first': '$componentName' },
       title: { '$first': '$data.nonConformanceTitle' },
       componentType: { '$first': '$data.componentType' },
-      nonConfTypes_apas: { '$first': '$data.nonConformanceType' },
-      nonConfTypes_meshes: { '$first': '$data.frameNonConformanceType1' },
+      ncTypes_apas: { '$first': '$data.nonConformanceType' },
+      ncTypes_meshes: { '$first': '$data.frameNonConformanceType1' },
       disposition: { '$first': '$data.disposition' },
       status: { '$first': '$data.status' },
     },
@@ -110,26 +130,39 @@ async function nonConformanceByComponentType(componentType, disposition, status)
     .aggregate(aggregation_stages)
     .toArray();
 
-  // Add the corresponding component name to each matching record
+  // Convert the component type, NC disposition and NC status to more readable strings
   // Additionally, get the first 'true' non-conformance type in each record, convert it to something more readable and save this new string to the record
+  // Finally, if an NC type filter has been specified, check if the first 'true' one matches the specified one - if so, copy the entire result to a new list ...
+  // ... or alternatively, if no NC type filter has been specified, just copy the entire result to the list without attempting to check anything
+  let filteredResults = [];
+
   for (let result of results) {
+    result.componentTypeString = dictionary_ncComponentTypes[result.componentType];
+    result.dispositionString = dictionary_ncDispositions[result.disposition];
+    result.statusString = dictionary_ncStatuses[result.status];
+    result.ncTypeString = '[No NC Type Found!]';
+
+    let firstNCType = null;
+
     if (result.componentType === 'assembledApa') {
-      if (result.nonConfTypes_apas != null) {
-        result.nonConfType = dictionary_apaNCRs_types[Object.keys(result.nonConfTypes_apas).filter(k => result.nonConfTypes_apas[k])[0]];
-      } else {
-        result.nonConfType = '[No NC Type Found!]';
+      if (result.ncTypes_apas != null) {
+        firstNCType = Object.keys(result.ncTypes_apas).filter(k => result.ncTypes_apas[k])[0];
+        result.ncTypeString = dictionary_ncTypes_APAs[firstNCType];
       }
     } else {
-      if (result.nonConfTypes_meshes != null) {
-        result.nonConfType = dictionary_meshPanelNCRs_types[Object.keys(result.nonConfTypes_meshes).filter(k => result.nonConfTypes_meshes[k])[0]];
-      } else {
-        result.nonConfType = '[No NC Type Found!]';
+      if (result.ncTypes_meshes != null) {
+        firstNCType = Object.keys(result.ncTypes_meshes).filter(k => result.ncTypes_meshes[k])[0];
+        result.ncTypeString = dictionary_ncTypes_MeshPanels[firstNCType];
       }
+    }
+
+    if ((type === 'any') || ((type !== 'any') && (type === firstNCType))) {
+      filteredResults.push(result);
     }
   }
 
-  // Return the list of matching actions
-  return results;
+  // Return the filtered list of matching actions
+  return filteredResults;
 }
 
 
@@ -156,8 +189,8 @@ async function nonConformanceByUUID(componentUUID) {
       componentName: { '$first': '$componentName' },
       title: { '$first': '$data.nonConformanceTitle' },
       componentType: { '$first': '$data.componentType' },
-      nonConfTypes_apas: { '$first': '$data.nonConformanceType' },
-      nonConfTypes_meshes: { '$first': '$data.frameNonConformanceType1' },
+      ncTypes_apas: { '$first': '$data.nonConformanceType' },
+      ncTypes_meshes: { '$first': '$data.frameNonConformanceType1' },
       affectedLayers: { '$first': '$data.affectedLayers' },
       disposition: { '$first': '$data.disposition' },
       status: { '$first': '$data.status' },
@@ -171,20 +204,25 @@ async function nonConformanceByUUID(componentUUID) {
     .aggregate(aggregation_stages)
     .toArray();
 
-  // Add the corresponding component name to each matching record
+  // Convert the component type, NC disposition and NC status to more readable strings
   // Additionally, get the first 'true' non-conformance type in each record, convert it to something more readable and save this new string to the record
   for (let result of results) {
+    result.componentTypeString = dictionary_ncComponentTypes[result.componentType];
+    result.dispositionString = dictionary_ncDispositions[result.disposition];
+    result.statusString = dictionary_ncStatuses[result.status];
+    result.ncTypeString = '[No NC Type Found!]';
+
+    let firstNCType = null;
+
     if (result.componentType === 'assembledApa') {
-      if (result.nonConfTypes_apas != null) {
-        result.nonConfType = dictionary_apaNCRs_types[Object.keys(result.nonConfTypes_apas).filter(k => result.nonConfTypes_apas[k])[0]];
-      } else {
-        result.nonConfType = '[No NC Type Found!]';
+      if (result.ncTypes_apas != null) {
+        firstNCType = Object.keys(result.ncTypes_apas).filter(k => result.ncTypes_apas[k])[0];
+        result.ncTypeString = dictionary_ncTypes_APAs[firstNCType];
       }
     } else {
-      if (result.nonConfTypes_meshes != null) {
-        result.nonConfType = dictionary_meshPanelNCRs_types[Object.keys(result.nonConfTypes_meshes).filter(k => result.nonConfTypes_meshes[k])[0]];
-      } else {
-        result.nonConfType = '[No NC Type Found!]';
+      if (result.ncTypes_meshes != null) {
+        firstNCType = Object.keys(result.ncTypes_meshes).filter(k => result.ncTypes_meshes[k])[0];
+        result.ncTypeString = dictionary_ncTypes_MeshPanels[firstNCType];
       }
     }
   }

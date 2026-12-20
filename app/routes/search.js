@@ -259,10 +259,10 @@ router.get('/search/nonConformanceByComponentTypeOrUUID', async function (req, r
 
 
 /// Search for non-conformance actions performed on a specified component type (query to server-side)
-router.get(['/json/search/nonConformanceByComponentType/:componentType/:disposition/:status', '/api/search/nonConformanceByComponentType/:componentType/:disposition/:status'], async function (req, res, next) {
+router.get(['/json/search/nonConformanceByComponentType/:componentType/:disposition/:status/:type', '/api/search/nonConformanceByComponentType/:componentType/:disposition/:status/:type'], async function (req, res, next) {
   try {
     // Retrieve a list of non-conformance actions that match the specified non-conformance details
-    const actions = await Search_ActionsWorkflows.nonConformanceByComponentType(req.params.componentType, req.params.disposition, req.params.status);
+    const actions = await Search_ActionsWorkflows.nonConformanceByComponentType(req.params.componentType, req.params.disposition, req.params.status, req.params.type);
 
     // Return the list in JSON format
     return res.status(200).json(actions);

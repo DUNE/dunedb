@@ -1,7 +1,8 @@
 // Declare variables to hold the user-specified search parameters
 let componentType = null;
-let disposition = 'any';
-let nonConformStatus = 'any';
+let ncDisposition = 'any';
+let ncStatus = 'any';
+let ncType = 'any';
 let componentUuid = null;
 
 // Run a specific function when the page is loaded
@@ -29,11 +30,15 @@ async function renderSearchForms() {
   });
 
   $('#dispositionSelection').on('change', async function () {
-    disposition = $('#dispositionSelection').val();
+    ncDisposition = $('#dispositionSelection').val();
   });
 
   $('#statusSelection').on('change', async function () {
-    nonConformStatus = $('#statusSelection').val();
+    ncStatus = $('#statusSelection').val();
+  });
+
+  $('#typeSelection').on('change', async function () {
+    ncType = $('#typeSelection').val();
   });
 
   // When the content of the UUID input box is changed, get the text string from the box
@@ -57,7 +62,7 @@ async function renderSearchForms() {
       $.ajax({
         contentType: 'application/json',
         method: 'GET',
-        url: `/json/search/nonConformanceByComponentType/${componentType}/${disposition}/${nonConformStatus}`,
+        url: `/json/search/nonConformanceByComponentType/${componentType}/${ncDisposition}/${ncStatus}/${ncType}`,
         dataType: 'json',
         success: postSuccess,
       }).fail(postFail);
@@ -87,27 +92,6 @@ async function renderSearchForms() {
 
 // Function to run for a successful search query of either scenario
 function postSuccess(result) {
-  // Set up dictionaries containing the component type, disposition and status [key, string] pairs (all taken directly from the 'APA Non-Conformance' action type form)
-  const componentTypesDictionary = {
-    assembledApa: 'Assembled APA',
-    apaFrame: 'APA Frame',
-    groundingMeshPanel: 'Grounding Mesh Panel',
-  };
-
-  const dispositionsDictionary = {
-    useAsIs: 'Use As Is',
-    repair: 'Repair',
-    rework: 'Rework',
-    returnToSupplier: 'Return to Supplier',
-    rejectRePurpose: 'Reject/Re-purpose',
-    scrap: 'Scrap',
-  };
-
-  const statusDictionary = {
-    open: 'Open',
-    closed: 'Closed',
-  };
-
   // Make sure that the page elements where the results will be displayed are all empty
   $('#summary1').empty();
   $('#results1').empty();
@@ -115,7 +99,7 @@ function postSuccess(result) {
   // If there are no search results, display a message to indicate this
   // Otherwise, set up an initial message to display, and a table of the search results
   if (Object.keys(result).length === 0) {
-    $('#summary1').append('<b>There are no non-conformance actions matching the specified parameters</b>');
+    $('#summary1').append('<b>There are no non-conformance reports matching the specified parameters</b>');
   } else {
     const tableStart = `
       <tr>
@@ -132,10 +116,10 @@ function postSuccess(result) {
       const actionText = `
         <tr>
           <td><a href = '/component/${action.componentUuid}' target = '_blank'</a>${action.componentName}</td>
-          <td>${componentTypesDictionary[action.componentType]} - ${action.nonConfType}</td>
+          <td>${action.componentTypeString} - ${action.ncTypeString}</td>
           <td><a href = '/action/${action.actionId}' target = '_blank'</a>${action.title ? action.title : action.actionId}</td>
-          <td>${dispositionsDictionary[action.disposition]}</td>
-          <td>${statusDictionary[action.status]}</td>
+          <td>${action.dispositionString}</td>
+          <td>${action.statusString}</td>
         </tr>`;
 
       $('#results1').append(actionText);

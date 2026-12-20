@@ -136,7 +136,7 @@ module.exports = routes;
   /search/actionsByIDOrReferencedUUID
   /json/search/actionsByReferencedUUID/:uuid/:actionType
   /search/nonConformanceByComponentTypeOrUUID
-  /json/search/nonConformanceByComponentType/:componentType/:disposition/:status
+  /json/search/nonConformanceByComponentType/:componentType/:disposition/:status/:type
   /json/search/nonConformanceByUUID/:uuid
   /search/workflowsByIDOrUUID
   /json/search/workflowsByUUID/:uuid
